@@ -1,0 +1,60 @@
+name: Publish secure TCP test image
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/secure-tcp-test-image
+    paths:
+      - .github/workflows/secure-tcp-test-image.yml
+      - docker-test/**
+      - src/**
+      - Cargo.lock
+      - Cargo.toml
+      - build.rs
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: secure-tcp-test-image
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Build and publish linux/amd64
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish test image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker-test/Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: true
+          sbom: true
+          tags: |
+            ghcr.io/tylonhh/rustdesk-server:secure-tcp
+            ghcr.io/tylonhh/rustdesk-server:secure-tcp-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.description=RustDesk OSS server with secure TCP rendezvous handshake test patch
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
